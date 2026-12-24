@@ -2,6 +2,7 @@ package dev.piko.ui.screens.drive
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isTertiaryPressed
@@ -56,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.piko.shared.data.DriveLibrary
 import dev.piko.ui.components.focusIndication
 import dev.piko.ui.theme.LocalAppearance
@@ -99,9 +102,12 @@ fun SectionLabel(text: String) {
     }
     Text(
         text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 6.dp),
+        style = MaterialTheme.typography.labelMedium.copy(
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.4.sp,
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
+        modifier = Modifier.padding(start = 16.dp, top = 18.dp, bottom = 6.dp),
     )
 }
 
@@ -143,22 +149,34 @@ fun SidebarItem(
         return
     }
     val isEInk = LocalAppearance.current.isEInk
+    val isLight = colors.surface.luminance() > 0.5f
+    val itemShape = RoundedCornerShape(12.dp)
     val containerColor by animateColorAsState(
         targetValue = when {
             selected && isEInk -> Color.Black
-            selected -> colors.secondaryContainer
+            selected && isLight -> colors.primary.copy(alpha = 0.11f)
+            selected -> colors.primary.copy(alpha = 0.18f)
             else -> Color.Transparent
         },
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "sidebarItemBg",
     )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            selected && !isEInk -> colors.primary.copy(alpha = if (isLight) 0.22f else 0.30f)
+            else -> Color.Transparent
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "sidebarItemBorder",
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(40.dp)
-            .clip(CircleShape)
+            .height(38.dp)
+            .border(0.75.dp, borderColor, itemShape)
+            .clip(itemShape)
             .background(containerColor)
-            .focusIndication(CircleShape, showPointerFocus = false)
+            .focusIndication(itemShape, showPointerFocus = false)
             .then(
                 if (onMiddleClick == null) {
                     Modifier
@@ -174,30 +192,34 @@ fun SidebarItem(
                 },
             )
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         Icon(
             imageVector = if (selected || bold) selectedIcon else icon,
             contentDescription = null,
             tint = when {
                 selected && isEInk -> Color.White
-                selected -> colors.onSecondaryContainer
+                selected -> colors.primary
                 accent -> colors.tertiary
                 else -> colors.onSurfaceVariant
             },
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(19.dp),
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             color = when {
                 selected && isEInk -> Color.White
-                selected -> colors.onSecondaryContainer
+                selected -> colors.primary
                 else -> colors.onSurface
             },
-            fontWeight = if (bold) FontWeight.Bold else null,
+            fontWeight = when {
+                bold -> FontWeight.Bold
+                selected -> FontWeight.SemiBold
+                else -> FontWeight.Medium
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),

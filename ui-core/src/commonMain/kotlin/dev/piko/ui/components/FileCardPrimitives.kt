@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -187,23 +188,24 @@ fun MediaCardScaffold(
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "media_card_hover_bg",
     )
+    val isLight = colors.surface.luminance() > 0.5f
     val selectionBorderColor by animateColorAsState(
         targetValue = if (isSelected) colors.primary else Color.Transparent,
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "media_card_selection_border",
     )
     val hoverBorderColor by animateColorAsState(
-        targetValue = if (!isSelected && hover.mouseHovered && !isEInk) colors.primary.copy(alpha = 0.34f) else Color.Transparent,
+        targetValue = if (!isSelected && hover.mouseHovered && !isEInk) colors.primary.copy(alpha = 0.85f) else Color.Transparent,
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "media_card_hover_border",
     )
     val hoverElevation by animateDpAsState(
-        targetValue = if (!isEInk && hover.mouseHovered && scaleCoverOnHover) 4.dp else 0.dp,
+        targetValue = if (!isEInk && hover.mouseHovered && scaleCoverOnHover) 6.dp else if (!isEInk && showsMediaCover) 1.5.dp else 0.dp,
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "media_card_hover_elevation",
     )
     val coverScale by animateFloatAsState(
-        targetValue = if (scaleCoverOnHover && hover.mouseHovered && !reducedMotion) 1.02f else 1f,
+        targetValue = if (scaleCoverOnHover && hover.mouseHovered && !reducedMotion) 1.025f else 1f,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "media_card_hover_scale",
     )
@@ -226,11 +228,15 @@ fun MediaCardScaffold(
                 .then(if (hoverElevation > 0.dp) Modifier.shadow(hoverElevation, coverShape, clip = false) else Modifier)
                 .then(
                     when {
-                        selectionBorderColor.alpha > 0f -> Modifier.border(3.dp, selectionBorderColor, coverShape)
-                        hoverBorderColor.alpha > 0f -> Modifier.border(1.25.dp, hoverBorderColor, coverShape)
+                        selectionBorderColor.alpha > 0f -> Modifier.border(2.5.dp, selectionBorderColor, coverShape)
+                        hoverBorderColor.alpha > 0f -> Modifier.border(1.5.dp, hoverBorderColor, coverShape)
                         isEInk -> Modifier.border(1.dp, colors.outline, coverShape)
-                        showsMediaCover -> Modifier.border(1.dp, fixedColors.HudSpecularBorder, coverShape)
-                        alwaysOutlineCover -> Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.25f), coverShape)
+                        showsMediaCover -> Modifier.border(
+                            0.75.dp,
+                            if (isLight) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.12f),
+                            coverShape,
+                        )
+                        alwaysOutlineCover -> Modifier.border(0.75.dp, colors.outlineVariant.copy(alpha = 0.30f), coverShape)
                         else -> Modifier
                     },
                 )

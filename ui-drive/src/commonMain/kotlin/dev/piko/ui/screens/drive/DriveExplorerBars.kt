@@ -90,6 +90,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -218,24 +220,32 @@ internal fun ExplorerSearchField(
     }
     val textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
     val isEInk = LocalAppearance.current.isEInk
+    val isLight = colors.surface.luminance() > 0.5f
     val focusBorderColor by animateColorAsState(
         targetValue = when {
             focused -> colors.primary
             isEInk -> colors.outline
-            else -> Color.Transparent
+            isLight -> Color.Black.copy(alpha = 0.08f)
+            else -> Color.White.copy(alpha = 0.11f)
         },
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "search_focus_ring",
     )
+    val searchFill = when {
+        isEInk -> colors.headerFieldColor
+        isLight -> Color.White.copy(alpha = 0.94f)
+        else -> colors.surfaceContainer.copy(alpha = 0.92f)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .height(38.dp)
             // 点到列表或别处即失焦；没有字时随之收起
             .releasesFocusOnOutsidePress()
-            .border(if (isEInk && !focused) 1.dp else 1.5.dp, focusBorderColor, CircleShape)
+            .then(if (!isEInk) Modifier.shadow(elevation = if (focused) 3.dp else 1.5.dp, shape = CircleShape, clip = false) else Modifier)
+            .border(if (focused) 1.5.dp else if (isEInk) 1.dp else 0.75.dp, focusBorderColor, CircleShape)
             .clip(CircleShape)
-            .background(colors.headerFieldColor)
+            .background(searchFill)
             .padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

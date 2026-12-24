@@ -8,22 +8,29 @@ class MouseNavigationGesturesTest {
 
     @Test
     fun `short movement below threshold returns null`() {
-        assertNull(resolveMouseGestureDirection(dx = -20f, dy = 0f, thresholdPx = 36f))
-        assertNull(resolveMouseGestureDirection(dx = 35f, dy = 0f, thresholdPx = 36f))
+        assertNull(resolveMouseGestureDirection(dx = -20f, dy = 0f, thresholdPx = 28f))
+        assertNull(resolveMouseGestureDirection(dx = 27f, dy = 0f, thresholdPx = 28f))
     }
 
     @Test
     fun `clear horizontal and vertical drags resolve expected directions`() {
-        assertEquals(MouseGestureDirection.LEFT, resolveMouseGestureDirection(dx = -64f, dy = 8f, thresholdPx = 36f))
-        assertEquals(MouseGestureDirection.RIGHT, resolveMouseGestureDirection(dx = 64f, dy = -10f, thresholdPx = 36f))
-        assertEquals(MouseGestureDirection.UP, resolveMouseGestureDirection(dx = 6f, dy = -58f, thresholdPx = 36f))
-        assertEquals(MouseGestureDirection.DOWN, resolveMouseGestureDirection(dx = -8f, dy = 58f, thresholdPx = 36f))
+        assertEquals(MouseGestureDirection.LEFT, resolveMouseGestureDirection(dx = -64f, dy = 8f, thresholdPx = 28f))
+        assertEquals(MouseGestureDirection.RIGHT, resolveMouseGestureDirection(dx = 64f, dy = -10f, thresholdPx = 28f))
+        assertEquals(MouseGestureDirection.UP, resolveMouseGestureDirection(dx = 6f, dy = -58f, thresholdPx = 28f))
+        assertEquals(MouseGestureDirection.DOWN, resolveMouseGestureDirection(dx = -8f, dy = 58f, thresholdPx = 28f))
     }
 
     @Test
     fun `ambiguous diagonal drag returns null`() {
-        assertNull(resolveMouseGestureDirection(dx = 50f, dy = 48f, thresholdPx = 36f))
-        assertNull(resolveMouseGestureDirection(dx = -44f, dy = -40f, thresholdPx = 36f))
+        assertNull(resolveMouseGestureDirection(dx = 50f, dy = 48f, thresholdPx = 28f))
+        assertNull(resolveMouseGestureDirection(dx = -44f, dy = -40f, thresholdPx = 28f))
+    }
+
+    @Test
+    fun `horizontal trackpad swipe resolves back and forward`() {
+        assertNull(resolveHorizontalSwipeDirection(-1.5f))
+        assertEquals(MouseGestureDirection.LEFT, resolveHorizontalSwipeDirection(-3.0f))
+        assertEquals(MouseGestureDirection.RIGHT, resolveHorizontalSwipeDirection(3.0f))
     }
 
     @Test

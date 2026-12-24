@@ -91,13 +91,13 @@ fun IslandTab(
                 if (activeFraction > 0f) {
                     val path = tabOutline(size, TabFlare.toPx(), IslandCorner.toPx(), flushStart = first)
                     drawPath(path, colors.islandHeader.copy(alpha = activeFraction))
-                    val accentWidth = (size.width - (if (first) TabFlare.toPx() else TabFlare.toPx() * 2f) - 24.dp.toPx()).coerceAtLeast(18.dp.toPx())
+                    val accentWidth = (size.width - (if (first) TabFlare.toPx() else TabFlare.toPx() * 2f) - 24.dp.toPx()).coerceAtLeast(22.dp.toPx())
                     val accentX = (if (first) 0f else TabFlare.toPx()) + ((size.width - (if (first) TabFlare.toPx() else TabFlare.toPx() * 2f)) - accentWidth) / 2f
                     drawRoundRect(
-                        color = colors.primary.copy(alpha = 0.55f * activeFraction),
+                        color = colors.primary.copy(alpha = 0.85f * activeFraction),
                         topLeft = Offset(accentX, 1.5.dp.toPx()),
-                        size = Size(accentWidth, 2.dp.toPx()),
-                        cornerRadius = CornerRadius(1.dp.toPx()),
+                        size = Size(accentWidth, 2.5.dp.toPx()),
+                        cornerRadius = CornerRadius(1.25.dp.toPx()),
                     )
                 }
             }

@@ -70,7 +70,7 @@ private class SecondaryPressNode(
             }
             PointerEventType.Move -> {
                 if (!tracking) return
-                if (!pointerEvent.buttons.isSecondaryPressed || change.isConsumed ||
+                if (!change.pressed || change.isConsumed ||
                     hypot(change.position.x - downPosition.x, change.position.y - downPosition.y) > SECONDARY_CLICK_SLOP_PX
                 ) {
                     tracking = false
