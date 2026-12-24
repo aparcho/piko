@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
@@ -84,7 +85,10 @@ import dev.piko.ui.components.LocalFocusFallback
 import dev.piko.ui.components.LocalPaletteRegistry
 import dev.piko.ui.components.LocalPointerSource
 import dev.piko.ui.components.LocalShowExtensions
+import dev.piko.ui.components.MouseGestureHandlers
+import dev.piko.ui.components.MouseNavigationGestureHost
 import dev.piko.ui.components.PaletteRegistry
+import dev.piko.ui.components.RegisterMouseGestureHandlers
 import dev.piko.ui.components.SidePanelLayout
 import dev.piko.ui.components.fileDragHost
 import dev.piko.ui.components.focusFallbackRoot
@@ -127,6 +131,7 @@ import dev.piko.ui.theme.LocalFramed
 import dev.piko.ui.theme.LocalPikoMotion
 import dev.piko.ui.theme.frame
 import dev.piko.ui.theme.islandBorderColor
+import dev.piko.ui.theme.islandChromeBorderColor
 import dev.piko.ui.theme.islandSurface
 import dev.piko.ui.workbench.AccountSettings
 import dev.piko.ui.workbench.LocalFileWorkspace
@@ -649,7 +654,7 @@ fun PikoMainScaffold(
             ImageViewer(images = images, initialIndex = initialIndex, onDismiss = onDismiss)
         },
     ) {
-        Box(
+        MouseNavigationGestureHost(
             modifier = modifier
                 .fillMaxSize()
                 .trackInputModality()
@@ -673,6 +678,28 @@ fun PikoMainScaffold(
                     },
                 ),
         ) {
+            RegisterMouseGestureHandlers(
+                MouseGestureHandlers(
+                    canBack = { drawerOpen || backStack.size > 1 || currentTab != MainTab.FILES },
+                    onBack = {
+                        when {
+                            drawerOpen -> {
+                                drawerOpen = false
+                                true
+                            }
+                            backStack.size > 1 -> {
+                                nav.popBack()
+                                true
+                            }
+                            currentTab != MainTab.FILES -> {
+                                currentTab = MainTab.FILES
+                                true
+                            }
+                            else -> false
+                        }
+                    },
+                ),
+            )
             val sidebarScrollState = rememberScrollState()
             val floatingDrawerTarget = drawerOpen && sidebarMode && !sidebarPushes
             val frameModifier = (if (sidebarMode) Modifier.background(MaterialTheme.colorScheme.frame) else Modifier)
@@ -695,12 +722,18 @@ fun PikoMainScaffold(
                     if (sidebarMode) {
                         CompositionLocalProvider(LocalSidebarTooltipsEnabled provides !floatingDrawerTarget) {
                             val sidebarColors = MaterialTheme.colorScheme
-                            val sidebarBorder = sidebarColors.islandBorderColor
+                            val sidebarBorder = sidebarColors.islandChromeBorderColor
+                            val sidebarBorderWidth = if (sidebarColors.islandBorderColor != null) 1.dp else 0.75.dp
                             Box(
                                 Modifier
                                     .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.Start))
                                     .padding(start = IslandGap, top = IslandGap, bottom = IslandGap)
-                                    .then(if (sidebarBorder != null) Modifier.border(1.dp, sidebarBorder, FrameCardShape) else Modifier)
+                                    .shadow(
+                                        elevation = if (sidebarColors.islandBorderColor != null) 0.dp else 1.5.dp,
+                                        shape = FrameCardShape,
+                                        clip = false,
+                                    )
+                                    .border(sidebarBorderWidth, sidebarBorder, FrameCardShape)
                                     .clip(FrameCardShape)
                                     .background(sidebarColors.islandSurface),
                             ) {

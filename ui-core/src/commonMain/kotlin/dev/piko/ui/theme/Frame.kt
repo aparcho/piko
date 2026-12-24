@@ -62,6 +62,20 @@ val ColorScheme.islandBorderColor: Color?
         return outlineVariant.copy(alpha = 0.30f * weight)
     }
 
+/**
+ * 桌面岛屿容器的精致边界描边：水墨屏与纯黑 OLED 沿用 [islandBorderColor]，
+ * 常规浅色与深色模式下补充极细柔光描边，提升侧边栏与内容岛的悬浮层次感。
+ */
+val ColorScheme.islandChromeBorderColor: Color
+    get() {
+        islandBorderColor?.let { return it }
+        return if (surface.luminance() > 0.5f) {
+            outlineVariant.copy(alpha = 0.30f)
+        } else {
+            outlineVariant.copy(alpha = 0.22f)
+        }
+    }
+
 /** 岛的页眉与内容之间，内容上沿的小圆角：露出一点页眉的底色，像内容被页眉包着。 */
 val IslandInnerCorner = 12.dp
 

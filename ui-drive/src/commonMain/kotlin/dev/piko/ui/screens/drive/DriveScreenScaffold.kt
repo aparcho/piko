@@ -35,10 +35,6 @@ import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isBackPressed
-import androidx.compose.ui.input.pointer.isForwardPressed
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import dev.piko.data.repository.PathBreadcrumb
 import dev.piko.data.repository.isPlayableVideo
@@ -57,7 +53,9 @@ import dev.piko.ui.adaptive.isDesktopLayout
 import dev.piko.ui.components.DetailPanelState
 import dev.piko.ui.components.LocalPointerSource
 import dev.piko.ui.components.LocalShowExtensions
+import dev.piko.ui.components.MouseGestureHandlers
 import dev.piko.ui.components.PanelAnchor
+import dev.piko.ui.components.RegisterMouseGestureHandlers
 import dev.piko.ui.components.SheetAction
 import dev.piko.ui.components.pageFocusTarget
 import dev.piko.ui.components.rememberListScrollTint
@@ -143,6 +141,34 @@ internal fun DriveScreenContent(
     BackHandler(enabled = snapshot.acceptsNavigation && atOriginBoundary) { leaveLibrary() }
     BackHandler(enabled = snapshot.acceptsNavigation && snapshot.galleryActive, onBack = events.onRequestCloseGallery)
     BackHandler(enabled = snapshot.acceptsNavigation && isSearchOpen) { state.closeSearch() }
+
+    RegisterMouseGestureHandlers(
+        MouseGestureHandlers(
+            canBack = {
+                snapshot.galleryActive ||
+                    (snapshot.canLeaveOrigin && events.onLibraryLeft != null) ||
+                    state.history.value.canGoBack ||
+                    (!snapshot.isWorkspaceBrowser && events.onLibraryLeft != null)
+            },
+            onBack = ::backInBrowser,
+            canForward = { state.history.value.canGoForward },
+            onForward = { state.goForward() },
+            canUp = { folderStack.size > navigation.rootDepth },
+            onUp = {
+                if (folderStack.size > navigation.rootDepth) {
+                    state.navigateUp()
+                    true
+                } else {
+                    false
+                }
+            },
+            canRefresh = { true },
+            onRefresh = {
+                events.onRefresh()
+                true
+            },
+        ),
+    )
 
     val libraryEvents = state.libraryEvents
     val libraryNotes = remember(libraryView, state.files, libraryEvents) {
@@ -582,18 +608,6 @@ internal fun DriveScreenContent(
                     onUndoLast = { state.acceptsActions && taskSlot.requestUndoLast(driveRepo.changes, state.fileActions) },
                     onBackInBrowser = ::backInBrowser,
                 )
-            }
-            .pointerInput(state) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (event.type != PointerEventType.Press) continue
-                        when {
-                            event.buttons.isBackPressed -> backInBrowser()
-                            event.buttons.isForwardPressed -> state.goForward()
-                        }
-                    }
-                }
             },
     ) {
         TaskSheetScaffold(taskSheet) {

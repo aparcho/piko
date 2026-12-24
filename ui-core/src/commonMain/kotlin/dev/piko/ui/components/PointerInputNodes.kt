@@ -11,6 +11,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.IntSize
+import kotlin.math.hypot
 
 /**
  * 无协程右键按下检测（基于 [PointerInputModifierNode]）：
@@ -51,20 +52,52 @@ private class SecondaryPressNode(
     var enabled: Boolean,
     var onPress: (Offset) -> Unit,
 ) : Modifier.Node(), PointerInputModifierNode {
+    private var tracking = false
+    private var downPosition = Offset.Zero
+
     override fun onPointerEvent(
         pointerEvent: PointerEvent,
         pass: PointerEventPass,
         bounds: IntSize,
     ) {
         if (!enabled || pass != PointerEventPass.Main) return
-        if (pointerEvent.type != PointerEventType.Press || !pointerEvent.buttons.isSecondaryPressed) return
         val change = pointerEvent.changes.firstOrNull() ?: return
-        if (change.isConsumed) return
-        change.consume()
-        onPress(change.position)
+        when (pointerEvent.type) {
+            PointerEventType.Press -> {
+                if (!pointerEvent.buttons.isSecondaryPressed || change.isConsumed) return
+                tracking = true
+                downPosition = change.position
+            }
+            PointerEventType.Move -> {
+                if (!tracking) return
+                if (!pointerEvent.buttons.isSecondaryPressed || change.isConsumed ||
+                    hypot(change.position.x - downPosition.x, change.position.y - downPosition.y) > SECONDARY_CLICK_SLOP_PX
+                ) {
+                    tracking = false
+                }
+            }
+            PointerEventType.Release -> {
+                if (!tracking) return
+                tracking = false
+                if (change.isConsumed) return
+                change.consume()
+                onPress(downPosition)
+            }
+            else -> Unit
+        }
     }
 
-    override fun onCancelPointerInput() = Unit
+    override fun onCancelPointerInput() {
+        tracking = false
+    }
+
+    override fun onDetach() {
+        tracking = false
+    }
+
+    private companion object {
+        const val SECONDARY_CLICK_SLOP_PX = 14f
+    }
 }
 
 /**

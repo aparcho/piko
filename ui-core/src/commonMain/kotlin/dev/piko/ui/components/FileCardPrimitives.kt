@@ -1,6 +1,7 @@
 package dev.piko.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -190,6 +192,16 @@ fun MediaCardScaffold(
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "media_card_selection_border",
     )
+    val hoverBorderColor by animateColorAsState(
+        targetValue = if (!isSelected && hover.mouseHovered && !isEInk) colors.primary.copy(alpha = 0.34f) else Color.Transparent,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "media_card_hover_border",
+    )
+    val hoverElevation by animateDpAsState(
+        targetValue = if (!isEInk && hover.mouseHovered && scaleCoverOnHover) 4.dp else 0.dp,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "media_card_hover_elevation",
+    )
     val coverScale by animateFloatAsState(
         targetValue = if (scaleCoverOnHover && hover.mouseHovered && !reducedMotion) 1.02f else 1f,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -211,9 +223,11 @@ fun MediaCardScaffold(
         }
         Box(
             modifier = coverSizingModifier
+                .then(if (hoverElevation > 0.dp) Modifier.shadow(hoverElevation, coverShape, clip = false) else Modifier)
                 .then(
                     when {
                         selectionBorderColor.alpha > 0f -> Modifier.border(3.dp, selectionBorderColor, coverShape)
+                        hoverBorderColor.alpha > 0f -> Modifier.border(1.25.dp, hoverBorderColor, coverShape)
                         isEInk -> Modifier.border(1.dp, colors.outline, coverShape)
                         showsMediaCover -> Modifier.border(1.dp, fixedColors.HudSpecularBorder, coverShape)
                         alwaysOutlineCover -> Modifier.border(1.dp, colors.outlineVariant.copy(alpha = 0.25f), coverShape)

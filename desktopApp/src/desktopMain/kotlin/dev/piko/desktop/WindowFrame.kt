@@ -1,5 +1,6 @@
 package dev.piko.desktop
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.State
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Typeface
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -160,7 +162,7 @@ fun FrameWindowScope.WindowFrame(
         }
         isMacOs -> {
             MacTitleBarEffect()
-            val macTitleInset = if (!immersiveFullscreen && (showTitleBar || onCloseInContent != null)) TitleBarHeight else 0.dp
+            val macTitleInset = if (!immersiveFullscreen && (showTitleBar || onCloseInContent != null)) MacTitleBarHeight else 0.dp
             Column(Modifier.fillMaxSize()) {
                 if (showTitleBar) MacTitleBar(title, colors)
                 Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -280,6 +282,8 @@ private class SettledSizeWindowInfo(base: WindowInfo, private val size: State<In
 
 /** 与 Windows 11 标题栏按钮（46×32 epx）同高。 */
 private val TitleBarHeight = 32.dp
+/** macOS 原生标题栏推荐高度，与红绿灯垂直居中比例更协调。 */
+private val MacTitleBarHeight = 36.dp
 private val CaptionButtonWidth = 46.dp
 
 @Composable
@@ -606,7 +610,7 @@ private fun FrameWindowScope.MacTitleBarEffect() {
         // LWCToolkit.invokeAndWait 的嵌套 run loop（javaRunLoopMode，不处理主队列）里等 EDT，
         // 两边互等即死锁（#69）。放到后台线程调用，只阻塞该后台线程。
         val layer = findSkiaLayer(window)
-        if (layer != null) withContext(Dispatchers.IO) { layer.disableTitleBar(TitleBarHeight.value) }
+        if (layer != null) withContext(Dispatchers.IO) { layer.disableTitleBar(MacTitleBarHeight.value) }
         MacOs.patchTitleBarDoubleClick()
     }
 }
@@ -623,18 +627,24 @@ internal fun findSkiaLayer(container: Container): SkiaLayer? {
 @Composable
 private fun MacTitleBar(title: String, colors: TitleBarColors) {
     val active = LocalWindowInfo.current.isWindowFocused
+    val titleAlpha by animateFloatAsState(
+        targetValue = if (active) 0.92f else 0.45f,
+        label = "mac_title_alpha",
+    )
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .height(TitleBarHeight)
+            .height(MacTitleBarHeight)
             .background(colors.container)
-            .padding(horizontal = 76.dp),
+            .padding(horizontal = 78.dp),
     ) {
         Text(
             text = title,
-            color = if (active) colors.content else colors.content.copy(alpha = 0.45f),
+            color = colors.content.copy(alpha = titleAlpha),
             fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.2.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

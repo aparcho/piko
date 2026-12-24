@@ -67,29 +67,38 @@ fun IslandTab(
             .drawBehind {
                 if (hoverFraction > 0f) {
                     val inset = 2.dp.toPx()
-                    val bounds = Size((size.width - 2 * inset).coerceAtLeast(0f), (size.height - 3.dp.toPx()).coerceAtLeast(0f))
-                    val radius = CornerRadius(7.dp.toPx())
+                    val bounds = Size((size.width - 2 * inset).coerceAtLeast(0f), (size.height - 4.dp.toPx()).coerceAtLeast(0f))
+                    val radius = CornerRadius(8.dp.toPx())
                     drawRoundRect(
-                        colors.islandHeader.copy(alpha = 0.55f * hoverFraction * (1f - activeFraction)),
+                        colors.islandHeader.copy(alpha = 0.65f * hoverFraction * (1f - activeFraction)),
                         Offset(inset, 2.dp.toPx()),
                         bounds,
                         radius,
                     )
                 }
                 if (dividerFraction > 0f) {
-                    val dividerHeight = 16.dp.toPx()
+                    val dividerHeight = 14.dp.toPx()
                     val dividerWidth = 1.dp.toPx()
                     val x = size.width - TabFlare.toPx() / 2f - dividerWidth / 2f
                     val y = (size.height - dividerHeight) / 2f
                     drawRoundRect(
-                        colors.outlineVariant.copy(alpha = 0.55f * dividerFraction),
+                        colors.outlineVariant.copy(alpha = 0.45f * dividerFraction),
                         Offset(x, y),
                         Size(dividerWidth, dividerHeight),
                         CornerRadius(dividerWidth / 2f),
                     )
                 }
                 if (activeFraction > 0f) {
-                    drawPath(tabOutline(size, TabFlare.toPx(), IslandCorner.toPx(), flushStart = first), colors.islandHeader.copy(alpha = activeFraction))
+                    val path = tabOutline(size, TabFlare.toPx(), IslandCorner.toPx(), flushStart = first)
+                    drawPath(path, colors.islandHeader.copy(alpha = activeFraction))
+                    val accentWidth = (size.width - (if (first) TabFlare.toPx() else TabFlare.toPx() * 2f) - 24.dp.toPx()).coerceAtLeast(18.dp.toPx())
+                    val accentX = (if (first) 0f else TabFlare.toPx()) + ((size.width - (if (first) TabFlare.toPx() else TabFlare.toPx() * 2f)) - accentWidth) / 2f
+                    drawRoundRect(
+                        color = colors.primary.copy(alpha = 0.55f * activeFraction),
+                        topLeft = Offset(accentX, 1.5.dp.toPx()),
+                        size = Size(accentWidth, 2.dp.toPx()),
+                        cornerRadius = CornerRadius(1.dp.toPx()),
+                    )
                 }
             }
             .padding(start = if (first) 0.dp else TabFlare, end = TabFlare)

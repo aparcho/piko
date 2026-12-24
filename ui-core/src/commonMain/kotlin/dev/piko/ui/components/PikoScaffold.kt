@@ -33,9 +33,11 @@ import dev.piko.ui.theme.IslandCorner
 import dev.piko.ui.theme.IslandGap
 import dev.piko.ui.theme.IslandInnerCorner
 import dev.piko.ui.theme.islandBorderColor
+import dev.piko.ui.theme.islandChromeBorderColor
 import dev.piko.ui.theme.islandHeader
 import dev.piko.ui.theme.islandSurface
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import dev.piko.ui.theme.FrameCardBottomMargin
@@ -90,13 +92,19 @@ fun PikoScaffold(
         // 卡片上下都让开：顶栏与底栏都落在外框色上，卡片夹在中间。没有底栏的页，卡片离窗口底边留一截外框色，
         // 不贴着窗口边缘截断；有底栏的不再多留，否则底栏被垫高，与侧边栏底部的账号行对不齐
         val bottom = innerPadding.calculateBottomPadding().takeIf { it > 0.dp } ?: FrameCardBottomMargin
-        val borderColor = colors.islandBorderColor
+        val borderColor = colors.islandChromeBorderColor
+        val borderWidth = if (colors.islandBorderColor != null) 1.dp else 0.75.dp
         Box(
             Modifier
                 .fillMaxSize()
                 .padding(top = innerPadding.calculateTopPadding(), end = IslandGap, bottom = bottom)
                 .consumeWindowInsets(innerPadding)
-                .then(if (borderColor != null) Modifier.border(1.dp, borderColor, cardShape) else Modifier)
+                .shadow(
+                    elevation = if (colors.islandBorderColor != null) 0.dp else 1.5.dp,
+                    shape = cardShape,
+                    clip = false,
+                )
+                .border(borderWidth, borderColor, cardShape)
                 .clip(cardShape)
                 .background(colors.islandSurface),
         ) {
@@ -148,10 +156,16 @@ fun IslandSurface(
         bottomStart = IslandCorner,
         bottomEnd = IslandCorner,
     )
-    val borderColor = colors.islandBorderColor
+    val borderColor = colors.islandChromeBorderColor
+    val borderWidth = if (colors.islandBorderColor != null) 1.dp else 0.75.dp
     Column(
         modifier
-            .then(if (borderColor != null) Modifier.border(1.dp, borderColor, outerShape) else Modifier)
+            .shadow(
+                elevation = if (colors.islandBorderColor != null) 0.dp else 1.5.dp,
+                shape = outerShape,
+                clip = false,
+            )
+            .border(borderWidth, borderColor, outerShape)
             .clip(outerShape)
             .background(colors.islandHeader),
     ) {

@@ -83,6 +83,7 @@ import dev.piko.ui.theme.IslandCorner
 import dev.piko.ui.theme.IslandGap
 import dev.piko.ui.theme.IslandInnerCorner
 import dev.piko.ui.theme.islandBorderColor
+import dev.piko.ui.theme.islandChromeBorderColor
 import dev.piko.ui.theme.islandHeader
 import dev.piko.ui.theme.islandSurface
 import io.github.nihildigit.pikpak.FileStat
@@ -329,7 +330,8 @@ internal fun DriveContentBody(
         bottomStart = if (addLinkSideOpen) IslandInnerCorner else IslandCorner,
         bottomEnd = if (addLinkSideOpen) IslandInnerCorner else IslandCorner,
     )
-    val islandBorder = colors.islandBorderColor
+    val islandBorder = colors.islandChromeBorderColor
+    val islandBorderWidth = if (colors.islandBorderColor != null) 1.dp else 0.75.dp
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -347,7 +349,7 @@ internal fun DriveContentBody(
                             start = if (addLinkSideOpen) 8.dp else 0.dp,
                             bottom = if (addLinkSideOpen) 8.dp else 0.dp,
                         )
-                        .then(if (islandBorder != null) Modifier.border(1.dp, islandBorder, islandShape) else Modifier)
+                        .border(islandBorderWidth, islandBorder, islandShape)
                         .clip(islandShape)
                         .background(colors.islandSurface)
                 } else {
