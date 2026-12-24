@@ -336,10 +336,11 @@ internal fun DriveFileGrid(
             contentPadding = PaddingValues(
                 start = horizontalPadding,
                 end = horizontalPadding,
+                top = if (viewMode.isGrid) 6.dp else 4.dp,
                 bottom = bottomPadding,
             ),
             horizontalArrangement = Arrangement.spacedBy(itemSpacing),
-            verticalArrangement = Arrangement.spacedBy(itemSpacing),
+            verticalArrangement = Arrangement.spacedBy(if (viewMode.isGrid) 20.dp else itemSpacing),
         ) {
             item(key = KEY_HEADER, span = { GridItemSpan(maxLineSpan) }, contentType = KEY_HEADER) {
                 // 页眉总是整行宽，内边距由它自己决定，各视图下排布一致。网格视图的
@@ -575,11 +576,11 @@ private class StableColumns(private val minSize: Dp, private val referenceWidth:
     }
 }
 
-private fun gridHorizontalPadding(viewMode: DriveViewMode): Dp = if (viewMode.isGrid) 16.dp else 0.dp
+private fun gridHorizontalPadding(viewMode: DriveViewMode): Dp = if (viewMode.isGrid) 22.dp else 0.dp
 
 private fun gridItemSpacing(viewMode: DriveViewMode): Dp = when (viewMode) {
     DriveViewMode.LIST -> 0.dp
-    DriveViewMode.POSTER -> 8.dp
+    DriveViewMode.POSTER -> 16.dp
 }
 
 /**

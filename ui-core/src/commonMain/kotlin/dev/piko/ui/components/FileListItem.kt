@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -74,25 +75,25 @@ import dev.piko.ui.theme.LocalStatusColors
 import dev.piko.ui.theme.isEInk
 import io.github.nihildigit.pikpak.FileStat
 
-/** M3 列表的前导图像尺寸（ItemLeadingImage 56x56dp）。 */
-val ListLeadingSize = 56.dp
+/** 桌面级精致列表前导图像尺寸（44x44dp，信息密度与呼吸感平衡）。 */
+val ListLeadingSize = 44.dp
 
 /** 紧凑列表密度下的前导图像尺寸。 */
-private val CompactListLeadingSize = 44.dp
+private val CompactListLeadingSize = 36.dp
 
 /** 前导图标尺寸（ItemLeadingIconSize）。 */
-val ListLeadingIconSize = 24.dp
+val ListLeadingIconSize = 22.dp
 
-// 前导 56dp 加上下各 8dp 即 72dp，正是 M3 两行列表项的高度。
-private val RowMinHeight = 72.dp
-private val CompactRowMinHeight = 56.dp
+// 前导 44dp 加上下各 7dp 即 58dp，干练紧凑接近 macOS Finder / Donby 列表节奏。
+private val RowMinHeight = 58.dp
+private val CompactRowMinHeight = 46.dp
 
-private val RowOuterPadding = 4.dp
+private val RowOuterPadding = 10.dp
 
-/** 上下两行之间的缝，M3 容器化列表的分段间隙（lists.md 的 Gaps & dividers）。 */
-private val RowGap = 4.dp
-private val RowContentPadding = PaddingValues(start = 12.dp, end = 0.dp, top = 8.dp, bottom = 8.dp)
-private val CompactRowContentPadding = PaddingValues(start = 12.dp, end = 0.dp, top = 4.dp, bottom = 4.dp)
+/** 上下两行之间的轻微呼吸缝隙。 */
+private val RowGap = 2.dp
+private val RowContentPadding = PaddingValues(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp)
+private val CompactRowContentPadding = PaddingValues(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
 
 /** 禁用态内容的不透明度，用于弱化显示的行。 */
 private const val DIMMED_ALPHA = 0.38f
@@ -153,14 +154,15 @@ fun CanonicalListItemShell(
     val isSegmented = segmentedIndex != null && segmentedCount > 0
     val selectedVisual = isSelected && (isSelectionMode || isSegmented)
 
+    val isLight = colorScheme.surface.luminance() > 0.5f
     val targetContainerColor = when {
         isEInk -> Color.White
-        selectedVisual -> colorScheme.secondaryContainer
+        selectedVisual -> colorScheme.primary.copy(alpha = if (isLight) 0.11f else 0.20f)
         isHighlighted -> colorScheme.primaryContainer.copy(alpha = 0.45f)
         isEmphasized -> colorScheme.secondaryContainer.copy(alpha = 0.55f)
         isImportPreview -> colorScheme.secondaryContainer.copy(alpha = 0.28f)
         hover.mouseHovered -> if (restingContainerColor == Color.Transparent) {
-            colorScheme.surfaceContainerLow
+            if (isLight) Color.Black.copy(alpha = 0.038f) else Color.White.copy(alpha = 0.065f)
         } else {
             colorScheme.surfaceContainer
         }
@@ -173,7 +175,7 @@ fun CanonicalListItemShell(
     )
     val contentColor = when {
         isEInk -> Color.Black
-        selectedVisual -> colorScheme.onSecondaryContainer
+        selectedVisual -> colorScheme.onSurface
         else -> colorScheme.onSurface
     }
     val supportingColor = when {
@@ -196,10 +198,12 @@ fun CanonicalListItemShell(
         RoundedCornerShape(cornerRadius.coerceAtLeast(0.dp))
     }
 
-    val eInkBorder: BorderStroke? = if (isEInk && (isSegmented || selectedVisual || isHighlighted || isEmphasized || hover.mouseHovered)) {
-        BorderStroke(if (selectedVisual || isEmphasized) 2.dp else 1.dp, colorScheme.outline)
-    } else {
-        null
+    val rowBorder: BorderStroke? = when {
+        isEInk && (isSegmented || selectedVisual || isHighlighted || isEmphasized || hover.mouseHovered) ->
+            BorderStroke(if (selectedVisual || isEmphasized) 2.dp else 1.dp, colorScheme.outline)
+        !isEInk && selectedVisual ->
+            BorderStroke(0.75.dp, colorScheme.primary.copy(alpha = if (isLight) 0.28f else 0.40f))
+        else -> null
     }
 
     val itemModifier = modifier
@@ -224,7 +228,7 @@ fun CanonicalListItemShell(
         shape = rowShape,
         color = containerColor,
         contentColor = contentColor,
-        border = eInkBorder,
+        border = rowBorder,
     ) {
         Row(
             modifier = Modifier
@@ -276,8 +280,8 @@ fun CanonicalListItemShell(
                 }
             }
             Spacer(Modifier.width(leadingGap))
-            Column(modifier = Modifier.weight(1f)) {
-                ProvideTextStyle(headlineStyle) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                ProvideTextStyle(headlineStyle.copy(fontWeight = FontWeight.Medium)) {
                     Box(slotModifier) {
                         headline()
                     }

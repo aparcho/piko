@@ -114,9 +114,9 @@ fun IslandTab(
 fun islandTopStart(firstActive: Boolean) = if (firstActive) 0.dp else IslandCorner
 
 /** 标签栏那一行的高度，标签贴着它的下沿。 */
-val IslandTabBarHeight = 44.dp
+val IslandTabBarHeight = 38.dp
 
-private val IslandTabHeight = 36.dp
+private val IslandTabHeight = 32.dp
 private val TabFlare = 8.dp
 
 /**

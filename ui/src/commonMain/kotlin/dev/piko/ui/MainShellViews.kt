@@ -5,6 +5,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -678,19 +683,19 @@ private fun MainSidebar(
         Column(modifier = Modifier.width(width).fillMaxHeight()) {
             if (onToggleCollapsed != null) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start,
                 ) {
                     if (!collapsed) {
-                        PikoBrand(Modifier.weight(1f).fillMaxHeight().windowDragArea().padding(start = 24.dp))
+                        PikoBrand(Modifier.weight(1f).fillMaxHeight().windowDragArea().padding(start = 18.dp))
                     }
                     TooltipIconButton(
                         icon = if (collapsed) Icons.Outlined.Menu else Icons.AutoMirrored.Outlined.MenuOpen,
                         label = if (collapsed) tr("展开侧边栏", "Expand sidebar", "サイドバーを展開", "사이드바 펼치기", "展開側邊欄") else tr("收起侧边栏", "Collapse sidebar", "サイドバーを折りたたむ", "사이드바 접기", "收合側邊欄"),
                         onClick = onToggleCollapsed,
                         shortcut = LocalPikoPlatform.current.shortcutModifier.label("B"),
-                        modifier = (if (collapsed) Modifier else Modifier.padding(end = 8.dp)).captionExclusion(),
+                        modifier = (if (collapsed) Modifier else Modifier.padding(end = 6.dp)).captionExclusion(),
                     )
                 }
             }
@@ -764,39 +769,67 @@ private fun MainTabSwitch(currentTab: MainTab?, onTabClick: (MainTab) -> Unit, c
     }
     val isEInk = LocalAppearance.current.isEInk
     val colors = MaterialTheme.colorScheme
+    val isLight = colors.surface.luminance() > 0.5f
+    val trackShape = RoundedCornerShape(11.dp)
+    val thumbShape = RoundedCornerShape(8.5.dp)
+    val trackBg = when {
+        isEInk -> Color.White
+        isLight -> Color.Black.copy(alpha = 0.055f)
+        else -> Color.White.copy(alpha = 0.06f)
+    }
+    val trackBorder = when {
+        isEInk -> colors.outline
+        isLight -> Color.Black.copy(alpha = 0.05f)
+        else -> Color.White.copy(alpha = 0.08f)
+    }
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp, bottom = 8.dp)
+            .border(0.75.dp, trackBorder, trackShape)
+            .clip(trackShape)
+            .background(trackBg)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        tabs.forEachIndexed { index, tab ->
+        tabs.forEach { tab ->
             val selected = tab == currentTab
-            FilledTonalToggleButton(
-                checked = selected,
-                onCheckedChange = { onTabClick(tab) },
-                shapes = connectedToggleShapes(index, tabs.size),
-                colors = if (isEInk) {
-                    FilledTonalToggleButtonDefaults.colors(
-                        containerColor = Color.White,
-                        contentColor = Color.Black,
-                        checkedContainerColor = Color.Black,
-                        checkedContentColor = Color.White,
-                    )
-                } else {
-                    FilledTonalToggleButtonDefaults.colors()
-                },
-                border = if (isEInk) BorderStroke(1.dp, colors.outline) else null,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                modifier = Modifier.weight(1f).height(48.dp),
+            val snailed = tab == MainTab.TRANSFERS && snail.enabled && !selected
+            val thumbBg = when {
+                !selected -> Color.Transparent
+                isEInk -> Color.Black
+                isLight -> Color.White
+                else -> colors.surfaceContainerHighest
+            }
+            val thumbBorder = when {
+                !selected -> Color.Transparent
+                isEInk -> colors.outline
+                isLight -> Color.Black.copy(alpha = 0.06f)
+                else -> Color.White.copy(alpha = 0.12f)
+            }
+            val contentTint = when {
+                selected && isEInk -> Color.White
+                selected -> colors.primary
+                snailed -> colors.tertiary
+                else -> colors.onSurfaceVariant
+            }
+            Surface(
+                onClick = { onTabClick(tab) },
+                shape = thumbShape,
+                color = thumbBg,
+                contentColor = contentTint,
+                border = if (selected) BorderStroke(0.75.dp, thumbBorder) else null,
+                shadowElevation = if (selected && !isEInk) 1.5.dp else 0.dp,
+                modifier = Modifier.weight(1f).height(34.dp),
             ) {
-                val snailed = tab == MainTab.TRANSFERS && snail.enabled && !selected
-                CompositionLocalProvider(LocalContentColor provides if (snailed) MaterialTheme.colorScheme.tertiary else LocalContentColor.current) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(tab.icon(selected), contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
+                            Icon(tab.icon(selected), contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
                             Text(
                                 tab.title,
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,
                             )

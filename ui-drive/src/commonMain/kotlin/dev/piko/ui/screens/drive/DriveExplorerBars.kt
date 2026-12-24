@@ -158,7 +158,7 @@ internal fun ExplorerNavBar(
     val mac = shortcuts == ShortcutModifier.Command
     val caption = rememberCaptionSlot(topInset = IslandGap)
     Row(
-        modifier = Modifier.fillMaxWidth().then(caption.modifier).height(56.dp).padding(horizontal = 8.dp),
+        modifier = Modifier.fillMaxWidth().then(caption.modifier).height(46.dp).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -444,7 +444,7 @@ internal fun ExplorerCommandBar(
     // 优先级的取值：主操作与粘贴最后收；刷新、排序、筛选、全选、查找重复在别处都另有入口（快捷键、列表页眉、
     // 命令面板、空白处右键），先收。左端的新建与已选、视图一直摆着
     AdaptiveBar(
-        modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp),
+        modifier = Modifier.fillMaxWidth().height(42.dp).padding(horizontal = 10.dp),
         leading = leading,
         trailing = trailing,
         middle = { Box(Modifier.padding(horizontal = 8.dp)) { sectionJumper() } },

@@ -282,8 +282,8 @@ private class SettledSizeWindowInfo(base: WindowInfo, private val size: State<In
 
 /** 与 Windows 11 标题栏按钮（46×32 epx）同高。 */
 private val TitleBarHeight = 32.dp
-/** macOS 原生标题栏推荐高度，与红绿灯垂直居中比例更协调。 */
-private val MacTitleBarHeight = 36.dp
+/** macOS 紧凑标题栏高度，为内容区腾出更多垂直空间。 */
+private val MacTitleBarHeight = 32.dp
 private val CaptionButtonWidth = 46.dp
 
 @Composable

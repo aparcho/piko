@@ -450,7 +450,7 @@ fun CardFooterBlock(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, end = 4.dp, top = topPadding, bottom = 4.dp),
+            .padding(start = 6.dp, end = 6.dp, top = (topPadding + 2.dp), bottom = 6.dp),
     ) {
         Row(
             modifier = Modifier
@@ -464,9 +464,9 @@ fun CardFooterBlock(
                     FileItemMarks(item.marks)
                 }
             }
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (showTitle) {
-                    FileItemTitle(item.name, style = titleStyle, maxLines = titleMaxLines)
+                    FileItemTitle(item.name, style = titleStyle.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = titleMaxLines)
                     if (showSecondaryName) {
                         FileItemOriginal(item.name)
                     }
