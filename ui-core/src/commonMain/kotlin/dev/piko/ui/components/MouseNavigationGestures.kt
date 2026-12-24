@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +34,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEvent
@@ -61,12 +64,14 @@ import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.piko.shared.i18n.tr
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.time.TimeSource
 
 /** 桌面鼠标右键拖拽与触控板水平轻扫的导航手势方向。 */
@@ -170,6 +175,8 @@ internal fun resolveMouseGestureDirection(
     }
 }
 
+internal const val HORIZONTAL_SWIPE_THRESHOLD = 3.2f
+
 /**
  * 触控板 / Magic Mouse 横向双指轻扫方向判定（遵循 macOS 自然滚动习惯）：
  * - 手指向右轻扫（scrollDelta.x < 0，内容向右移）→ 返回 / 后退（[MouseGestureDirection.LEFT]）
@@ -177,7 +184,7 @@ internal fun resolveMouseGestureDirection(
  */
 internal fun resolveHorizontalSwipeDirection(
     accumulatedDeltaX: Float,
-    threshold: Float = 5.5f,
+    threshold: Float = HORIZONTAL_SWIPE_THRESHOLD,
 ): MouseGestureDirection? = when {
     accumulatedDeltaX <= -threshold -> MouseGestureDirection.LEFT
     accumulatedDeltaX >= threshold -> MouseGestureDirection.RIGHT
@@ -186,7 +193,8 @@ internal fun resolveHorizontalSwipeDirection(
 
 /**
  * 桌面端全局鼠标与触控板导航手势宿主：
- * 1. **触控板 / Magic Mouse 双指左右轻扫**：在未消费横向滚动的区域右滑返回、左滑前进；
+ * 1. **触控板 / Magic Mouse 双指左右轻扫**：在 `Initial` 阶段优先识别明确的水平轻扫（避免被内层竖向滚动列表吞掉），
+ *    带实时跟手边缘进度气泡与惯性静默锁（一次轻扫严格只退一级）；
  * 2. **按住鼠标右键拖拽手势**：左划后退、右划前进、上划上一级、下划刷新，伴随淡雅轨迹线与玻璃胶囊提示；
  *    未超过拖拽阈值时完全不消费右键事件，让原有右键上下文菜单照常弹出；
  * 3. **鼠标物理侧键**：后退 / 前进侧键覆盖网盘、设置、资料库、阅读器等全部页面。
@@ -200,19 +208,30 @@ fun MouseNavigationGestureHost(
     val density = LocalDensity.current
     val thresholdPx = with(density) { 36.dp.toPx() }
     val activationSlopPx = with(density) { 12.dp.toPx() }
+    // 顶部标签栏与地址栏区域保留水平滚动能力，不截获双指横向轻扫
+    val topChromeExclusionPx = with(density) { 96.dp.toPx() }
 
     val trailPoints = remember { mutableStateListOf<Offset>() }
     var activeDirection by remember { mutableStateOf<MouseGestureDirection?>(null) }
     var gestureEngaged by remember { mutableStateOf(false) }
 
-    // 触控板双指水平轻扫的瞬时胶囊反馈
-    var swipeHudDirection by remember { mutableStateOf<MouseGestureDirection?>(null) }
-    var swipeHudAvailable by remember { mutableStateOf(true) }
-    var swipeHudNonce by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(swipeHudNonce) {
-        if (swipeHudDirection != null) {
-            delay(520)
-            swipeHudDirection = null
+    // 触控板双指轻扫的实时跟手进度（-1f..1f，负值为右滑返回，正值为左滑前进）
+    var swipeLiveProgress by remember { mutableFloatStateOf(0f) }
+    var swipeLiveNonce by remember { mutableLongStateOf(0L) }
+    var swipeTriggeredDirection by remember { mutableStateOf<MouseGestureDirection?>(null) }
+    var swipeTriggeredAvailable by remember { mutableStateOf(true) }
+    var swipeTriggeredNonce by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(swipeLiveNonce) {
+        if (swipeLiveProgress != 0f) {
+            delay(240)
+            swipeLiveProgress = 0f
+        }
+    }
+    LaunchedEffect(swipeTriggeredNonce) {
+        if (swipeTriggeredDirection != null) {
+            delay(420)
+            swipeTriggeredDirection = null
         }
     }
 
@@ -223,14 +242,20 @@ fun MouseNavigationGestureHost(
                 .mouseNavigationGestureDetector(
                     activationSlopPx = activationSlopPx,
                     thresholdPx = thresholdPx,
+                    topChromeExclusionPx = topChromeExclusionPx,
                     onBackButton = { registry.current().dispatch(MouseGestureDirection.LEFT) },
                     onForwardButton = { registry.current().dispatch(MouseGestureDirection.RIGHT) },
+                    onHorizontalSwipeProgress = { signedProgress ->
+                        swipeLiveProgress = signedProgress
+                        swipeLiveNonce++
+                    },
                     onHorizontalSwipe = { direction ->
+                        swipeLiveProgress = 0f
                         val handlers = registry.current()
                         val available = handlers.isAvailable(direction)
-                        swipeHudDirection = direction
-                        swipeHudAvailable = available
-                        swipeHudNonce++
+                        swipeTriggeredDirection = direction
+                        swipeTriggeredAvailable = available
+                        swipeTriggeredNonce++
                         if (available) handlers.dispatch(direction) else false
                     },
                     onTrailStart = { start ->
@@ -263,6 +288,7 @@ fun MouseNavigationGestureHost(
         ) {
             content()
 
+            // 右键拖拽手势轨迹线
             val currentDirection = activeDirection
             if (gestureEngaged && trailPoints.size >= 2) {
                 val primary = MaterialTheme.colorScheme.primary
@@ -294,23 +320,102 @@ fun MouseNavigationGestureHost(
                 }
             }
 
-            val hudDirection = if (gestureEngaged && currentDirection != null) currentDirection else swipeHudDirection
-            val hudAvailable = if (gestureEngaged && currentDirection != null) {
-                registry.current().isAvailable(currentDirection)
-            } else {
-                swipeHudAvailable
+            // 触控板双指轻扫实时跟手边缘指示气泡（类似 Safari / Finder）
+            val edgeDirection = when {
+                swipeTriggeredDirection != null -> swipeTriggeredDirection
+                abs(swipeLiveProgress) >= 0.14f -> if (swipeLiveProgress < 0f) MouseGestureDirection.LEFT else MouseGestureDirection.RIGHT
+                else -> null
+            }
+            if (edgeDirection != null && !gestureEngaged) {
+                val progress = if (swipeTriggeredDirection != null) 1f else abs(swipeLiveProgress).coerceIn(0f, 1f)
+                val available = if (swipeTriggeredDirection != null) {
+                    swipeTriggeredAvailable
+                } else {
+                    registry.current().isAvailable(edgeDirection)
+                }
+                val isLeftEdge = edgeDirection == MouseGestureDirection.LEFT
+                val slidePx = with(density) { (22.dp.toPx() * progress).roundToInt() }
+                EdgeSwipeIndicator(
+                    direction = edgeDirection,
+                    progress = progress,
+                    available = available,
+                    triggered = swipeTriggeredDirection != null,
+                    modifier = Modifier
+                        .align(if (isLeftEdge) Alignment.CenterStart else Alignment.CenterEnd)
+                        .offset { IntOffset(if (isLeftEdge) slidePx else -slidePx, 0) },
+                )
             }
 
+            // 右键拖拽手势居中胶囊提示
             AnimatedVisibility(
-                visible = hudDirection != null,
+                visible = gestureEngaged && currentDirection != null,
                 enter = fadeIn() + scaleIn(initialScale = 0.92f),
                 exit = fadeOut() + scaleOut(targetScale = 0.94f),
                 modifier = Modifier.align(Alignment.Center),
             ) {
-                if (hudDirection != null) {
-                    MouseGestureHudPill(direction = hudDirection, available = hudAvailable)
+                if (currentDirection != null) {
+                    MouseGestureHudPill(
+                        direction = currentDirection,
+                        available = registry.current().isAvailable(currentDirection),
+                    )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun EdgeSwipeIndicator(
+    direction: MouseGestureDirection,
+    progress: Float,
+    available: Boolean,
+    triggered: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val isLight = colors.surface.luminance() > 0.5f
+    val icon = if (direction == MouseGestureDirection.LEFT) {
+        Icons.AutoMirrored.Outlined.ArrowBack
+    } else {
+        Icons.AutoMirrored.Outlined.ArrowForward
+    }
+    val ready = triggered || progress >= 0.85f
+    val bgColor = when {
+        ready && available -> colors.primary
+        isLight -> Color.White.copy(alpha = 0.92f)
+        else -> Color(0xFF1F242E).copy(alpha = 0.92f)
+    }
+    val tintColor = when {
+        ready && available -> colors.onPrimary
+        available -> colors.primary
+        else -> colors.onSurfaceVariant.copy(alpha = 0.65f)
+    }
+    val borderColor = when {
+        ready && available -> colors.primary
+        isLight -> Color.Black.copy(alpha = 0.08f)
+        else -> Color.White.copy(alpha = 0.12f)
+    }
+    val scale = 0.84f + 0.18f * progress
+    Surface(
+        shape = CircleShape,
+        color = bgColor,
+        shadowElevation = (4f + 6f * progress).dp,
+        border = BorderStroke(0.75.dp, borderColor),
+        modifier = modifier
+            .size(44.dp)
+            .graphicsLayer {
+                alpha = (0.35f + 0.65f * progress).coerceIn(0f, 1f)
+                scaleX = scale
+                scaleY = scale
+            },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tintColor,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
@@ -400,8 +505,10 @@ private fun MouseGestureHudPill(
 private fun Modifier.mouseNavigationGestureDetector(
     activationSlopPx: Float,
     thresholdPx: Float,
+    topChromeExclusionPx: Float,
     onBackButton: () -> Boolean,
     onForwardButton: () -> Boolean,
+    onHorizontalSwipeProgress: (Float) -> Unit,
     onHorizontalSwipe: (MouseGestureDirection) -> Boolean,
     onTrailStart: (Offset) -> Unit,
     onTrailMove: (Offset, Boolean, MouseGestureDirection?) -> Unit,
@@ -410,8 +517,10 @@ private fun Modifier.mouseNavigationGestureDetector(
 ): Modifier = this then MouseNavigationGestureElement(
     activationSlopPx = activationSlopPx,
     thresholdPx = thresholdPx,
+    topChromeExclusionPx = topChromeExclusionPx,
     onBackButton = onBackButton,
     onForwardButton = onForwardButton,
+    onHorizontalSwipeProgress = onHorizontalSwipeProgress,
     onHorizontalSwipe = onHorizontalSwipe,
     onTrailStart = onTrailStart,
     onTrailMove = onTrailMove,
@@ -422,8 +531,10 @@ private fun Modifier.mouseNavigationGestureDetector(
 private class MouseNavigationGestureElement(
     private val activationSlopPx: Float,
     private val thresholdPx: Float,
+    private val topChromeExclusionPx: Float,
     private val onBackButton: () -> Boolean,
     private val onForwardButton: () -> Boolean,
+    private val onHorizontalSwipeProgress: (Float) -> Unit,
     private val onHorizontalSwipe: (MouseGestureDirection) -> Boolean,
     private val onTrailStart: (Offset) -> Unit,
     private val onTrailMove: (Offset, Boolean, MouseGestureDirection?) -> Unit,
@@ -433,8 +544,10 @@ private class MouseNavigationGestureElement(
     override fun create() = MouseNavigationGestureNode(
         activationSlopPx = activationSlopPx,
         thresholdPx = thresholdPx,
+        topChromeExclusionPx = topChromeExclusionPx,
         onBackButton = onBackButton,
         onForwardButton = onForwardButton,
+        onHorizontalSwipeProgress = onHorizontalSwipeProgress,
         onHorizontalSwipe = onHorizontalSwipe,
         onTrailStart = onTrailStart,
         onTrailMove = onTrailMove,
@@ -445,8 +558,10 @@ private class MouseNavigationGestureElement(
     override fun update(node: MouseNavigationGestureNode) {
         node.activationSlopPx = activationSlopPx
         node.thresholdPx = thresholdPx
+        node.topChromeExclusionPx = topChromeExclusionPx
         node.onBackButton = onBackButton
         node.onForwardButton = onForwardButton
+        node.onHorizontalSwipeProgress = onHorizontalSwipeProgress
         node.onHorizontalSwipe = onHorizontalSwipe
         node.onTrailStart = onTrailStart
         node.onTrailMove = onTrailMove
@@ -463,8 +578,10 @@ private class MouseNavigationGestureElement(
         if (other !is MouseNavigationGestureElement) return false
         return activationSlopPx == other.activationSlopPx &&
             thresholdPx == other.thresholdPx &&
+            topChromeExclusionPx == other.topChromeExclusionPx &&
             onBackButton == other.onBackButton &&
             onForwardButton == other.onForwardButton &&
+            onHorizontalSwipeProgress == other.onHorizontalSwipeProgress &&
             onHorizontalSwipe == other.onHorizontalSwipe &&
             onTrailStart == other.onTrailStart &&
             onTrailMove == other.onTrailMove &&
@@ -475,8 +592,10 @@ private class MouseNavigationGestureElement(
     override fun hashCode(): Int {
         var result = activationSlopPx.hashCode()
         result = 31 * result + thresholdPx.hashCode()
+        result = 31 * result + topChromeExclusionPx.hashCode()
         result = 31 * result + onBackButton.hashCode()
         result = 31 * result + onForwardButton.hashCode()
+        result = 31 * result + onHorizontalSwipeProgress.hashCode()
         result = 31 * result + onHorizontalSwipe.hashCode()
         result = 31 * result + onTrailStart.hashCode()
         result = 31 * result + onTrailMove.hashCode()
@@ -489,8 +608,10 @@ private class MouseNavigationGestureElement(
 private class MouseNavigationGestureNode(
     var activationSlopPx: Float,
     var thresholdPx: Float,
+    var topChromeExclusionPx: Float,
     var onBackButton: () -> Boolean,
     var onForwardButton: () -> Boolean,
+    var onHorizontalSwipeProgress: (Float) -> Unit,
     var onHorizontalSwipe: (MouseGestureDirection) -> Boolean,
     var onTrailStart: (Offset) -> Unit,
     var onTrailMove: (Offset, Boolean, MouseGestureDirection?) -> Unit,
@@ -512,18 +633,14 @@ private class MouseNavigationGestureNode(
         pass: PointerEventPass,
         bounds: IntSize,
     ) {
+        if (pass != PointerEventPass.Initial) return
         val change = pointerEvent.changes.firstOrNull() ?: return
         if (change.type == PointerType.Touch) return
 
-        // 触控板 / Magic Mouse 横向双指轻扫在 Final 阶段处理，仅当内层可横滚组件未消费时生效
-        if (pass == PointerEventPass.Final && pointerEvent.type == PointerEventType.Scroll) {
-            handleHorizontalSwipe(pointerEvent)
-            return
-        }
-
-        if (pass != PointerEventPass.Initial) return
-
         when (pointerEvent.type) {
+            PointerEventType.Scroll -> {
+                handleHorizontalSwipe(pointerEvent, change.position)
+            }
             PointerEventType.Press -> {
                 when {
                     pointerEvent.buttons.isBackPressed -> {
@@ -580,25 +697,27 @@ private class MouseNavigationGestureNode(
         }
     }
 
-    private fun handleHorizontalSwipe(pointerEvent: PointerEvent) {
-        if (pointerEvent.changes.any { it.isConsumed }) {
-            swipeAccumX = 0f
-            return
-        }
+    private fun handleHorizontalSwipe(pointerEvent: PointerEvent, position: Offset) {
+        // 顶部标签栏与地址栏面包屑区域保留原生横向滚动
+        if (position.y < topChromeExclusionPx) return
         val delta = pointerEvent.changes.fold(Offset.Zero) { acc, c -> acc + c.scrollDelta }
-        if (delta.x == 0f) return
-        // 明显以竖向滚动为主时清空横向累计，避免上下滚列表时斜划误触返回
-        if (abs(delta.y) > abs(delta.x) * 0.65f) {
-            swipeAccumX = 0f
+        if (abs(delta.x) < 0.01f) return
+
+        // 只有在水平分量明显大于竖向分量时才判定为水平导航手势；竖向滚动完全放行给列表
+        if (abs(delta.x) <= abs(delta.y) * 1.15f) {
+            if (abs(delta.y) > 0.3f) {
+                swipeAccumX = 0f
+                onHorizontalSwipeProgress(0f)
+            }
             return
         }
+
         val now = TimeSource.Monotonic.markNow()
         val last = lastSwipeMark
         val gapMs = last?.elapsedNow()?.inWholeMilliseconds ?: Long.MAX_VALUE
         lastSwipeMark = now
 
-        // 触发一次后等待整段触控板惯性完全停下（连续无横向滚动事件 >= SWIPE_IDLE_RESET_MS）才允许下一次触发，
-        // 彻底杜绝 macOS 惯性滚尾导致一次轻扫连退两三级目录。
+        // 触发一次后持续吞掉同一段惯性滚尾，直到连续 SWIPE_IDLE_RESET_MS 无横向事件才允许下一次触发
         if (awaitingSwipeIdle) {
             if (gapMs >= SWIPE_IDLE_RESET_MS) {
                 awaitingSwipeIdle = false
@@ -612,6 +731,7 @@ private class MouseNavigationGestureNode(
         val cooldown = swipeCooldownMark
         if (cooldown != null && cooldown.elapsedNow().inWholeMilliseconds < SWIPE_COOLDOWN_MS) {
             swipeAccumX = 0f
+            pointerEvent.changes.forEach { it.consume() }
             return
         }
         if (gapMs > SWIPE_SESSION_GAP_MS) {
@@ -621,14 +741,20 @@ private class MouseNavigationGestureNode(
         if (swipeAccumX != 0f && (swipeAccumX > 0f) != (delta.x > 0f)) {
             swipeAccumX = 0f
         }
+
         swipeAccumX += delta.x
+        // 消费掉本次明确水平滚动，防止内层 LazyVerticalGrid 因微小 delta.y 抖动或吞掉事件
+        pointerEvent.changes.forEach { it.consume() }
+
         val direction = resolveHorizontalSwipeDirection(swipeAccumX)
         if (direction != null) {
             swipeAccumX = 0f
             awaitingSwipeIdle = true
             swipeCooldownMark = now
-            pointerEvent.changes.forEach { it.consume() }
             onHorizontalSwipe(direction)
+        } else {
+            val signedProgress = (swipeAccumX / HORIZONTAL_SWIPE_THRESHOLD).coerceIn(-1f, 1f)
+            onHorizontalSwipeProgress(signedProgress)
         }
     }
 
@@ -636,6 +762,7 @@ private class MouseNavigationGestureNode(
         if (trackingSecondary) reset(cancel = true)
         swipeAccumX = 0f
         awaitingSwipeIdle = false
+        onHorizontalSwipeProgress(0f)
     }
 
     override fun onDetach() {
@@ -652,8 +779,8 @@ private class MouseNavigationGestureNode(
     }
 
     private companion object {
-        const val SWIPE_SESSION_GAP_MS = 200L
-        const val SWIPE_IDLE_RESET_MS = 280L
-        const val SWIPE_COOLDOWN_MS = 450L
+        const val SWIPE_SESSION_GAP_MS = 320L
+        const val SWIPE_IDLE_RESET_MS = 260L
+        const val SWIPE_COOLDOWN_MS = 380L
     }
 }
