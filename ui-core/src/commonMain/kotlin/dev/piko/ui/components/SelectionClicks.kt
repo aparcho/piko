@@ -27,7 +27,6 @@ import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.piko.ui.platform.LocalPikoPlatform
@@ -141,8 +140,6 @@ private class SelectionClicksNode(
     private var originY = 0f
     private var pressed: PointerId? = null
     private var pressedAt = Offset.Zero
-    private var lastClickAt = 0L
-    private var lastClickPosition = Offset.Zero
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
         val pos = coordinates.positionInRoot()
@@ -199,18 +196,7 @@ private class SelectionClicksNode(
                 if (change.isConsumed || (change.position - pressedAt).getDistance() > slopPx) return
                 change.consume()
                 onFocus?.invoke()
-                val now = change.uptimeMillis
-                val doubleTapTimeout = currentValueOf(LocalViewConfiguration).doubleTapTimeoutMillis
-                val isDouble = now - lastClickAt <= doubleTapTimeout &&
-                    (change.position - lastClickPosition).getDistance() <= slopPx
-                if (isDouble) {
-                    // 清零：连点三下是一次双击加一次单击，不是两次双击
-                    lastClickAt = 0L
-                    open()
-                } else {
-                    lastClickAt = now
-                    lastClickPosition = change.position
-                }
+                open()
             }
         }
     }
