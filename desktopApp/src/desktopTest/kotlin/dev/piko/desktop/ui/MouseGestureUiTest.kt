@@ -111,11 +111,12 @@ class MouseGestureUiTest {
             }
         }
 
-        // 触控板双指右滑（delta.x < 0）触发返回
+        // 触控板双指右滑（delta.x < 0）加长惯性滚尾：严格只触发一次返回
         onNodeWithTag("swipe_surface").performMouseInput {
             moveTo(Offset(200f, 200f))
-            scroll(-1.5f, androidx.compose.ui.test.ScrollWheel.Horizontal)
-            scroll(-1.5f, androidx.compose.ui.test.ScrollWheel.Horizontal)
+            repeat(12) {
+                scroll(-1.2f, androidx.compose.ui.test.ScrollWheel.Horizontal)
+            }
         }
         waitForIdle()
         assertEquals(1, backCount)

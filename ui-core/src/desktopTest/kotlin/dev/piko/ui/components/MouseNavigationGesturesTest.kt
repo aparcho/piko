@@ -28,9 +28,9 @@ class MouseNavigationGesturesTest {
 
     @Test
     fun `horizontal trackpad swipe resolves back and forward`() {
-        assertNull(resolveHorizontalSwipeDirection(-1.5f))
-        assertEquals(MouseGestureDirection.LEFT, resolveHorizontalSwipeDirection(-3.0f))
-        assertEquals(MouseGestureDirection.RIGHT, resolveHorizontalSwipeDirection(3.0f))
+        assertNull(resolveHorizontalSwipeDirection(-3.5f))
+        assertEquals(MouseGestureDirection.LEFT, resolveHorizontalSwipeDirection(-6.0f))
+        assertEquals(MouseGestureDirection.RIGHT, resolveHorizontalSwipeDirection(6.0f))
     }
 
     @Test

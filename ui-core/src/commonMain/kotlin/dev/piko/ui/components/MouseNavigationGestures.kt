@@ -177,7 +177,7 @@ internal fun resolveMouseGestureDirection(
  */
 internal fun resolveHorizontalSwipeDirection(
     accumulatedDeltaX: Float,
-    threshold: Float = 2.6f,
+    threshold: Float = 5.5f,
 ): MouseGestureDirection? = when {
     accumulatedDeltaX <= -threshold -> MouseGestureDirection.LEFT
     accumulatedDeltaX >= threshold -> MouseGestureDirection.RIGHT
@@ -198,8 +198,8 @@ fun MouseNavigationGestureHost(
 ) {
     val registry = remember { MouseGestureRegistry() }
     val density = LocalDensity.current
-    val thresholdPx = with(density) { 28.dp.toPx() }
-    val activationSlopPx = with(density) { 10.dp.toPx() }
+    val thresholdPx = with(density) { 36.dp.toPx() }
+    val activationSlopPx = with(density) { 12.dp.toPx() }
 
     val trailPoints = remember { mutableStateListOf<Offset>() }
     var activeDirection by remember { mutableStateOf<MouseGestureDirection?>(null) }
@@ -505,6 +505,7 @@ private class MouseNavigationGestureNode(
     private var swipeAccumX = 0f
     private var lastSwipeMark: TimeSource.Monotonic.ValueTimeMark? = null
     private var swipeCooldownMark: TimeSource.Monotonic.ValueTimeMark? = null
+    private var awaitingSwipeIdle = false
 
     override fun onPointerEvent(
         pointerEvent: PointerEvent,
@@ -592,16 +593,30 @@ private class MouseNavigationGestureNode(
             return
         }
         val now = TimeSource.Monotonic.markNow()
+        val last = lastSwipeMark
+        val gapMs = last?.elapsedNow()?.inWholeMilliseconds ?: Long.MAX_VALUE
+        lastSwipeMark = now
+
+        // 触发一次后等待整段触控板惯性完全停下（连续无横向滚动事件 >= SWIPE_IDLE_RESET_MS）才允许下一次触发，
+        // 彻底杜绝 macOS 惯性滚尾导致一次轻扫连退两三级目录。
+        if (awaitingSwipeIdle) {
+            if (gapMs >= SWIPE_IDLE_RESET_MS) {
+                awaitingSwipeIdle = false
+                swipeAccumX = 0f
+            } else {
+                swipeAccumX = 0f
+                pointerEvent.changes.forEach { it.consume() }
+                return
+            }
+        }
         val cooldown = swipeCooldownMark
         if (cooldown != null && cooldown.elapsedNow().inWholeMilliseconds < SWIPE_COOLDOWN_MS) {
             swipeAccumX = 0f
             return
         }
-        val last = lastSwipeMark
-        if (last == null || last.elapsedNow().inWholeMilliseconds > SWIPE_SESSION_GAP_MS) {
+        if (gapMs > SWIPE_SESSION_GAP_MS) {
             swipeAccumX = 0f
         }
-        lastSwipeMark = now
         // 反向折返时重置累积量，避免来回晃动误触
         if (swipeAccumX != 0f && (swipeAccumX > 0f) != (delta.x > 0f)) {
             swipeAccumX = 0f
@@ -610,6 +625,7 @@ private class MouseNavigationGestureNode(
         val direction = resolveHorizontalSwipeDirection(swipeAccumX)
         if (direction != null) {
             swipeAccumX = 0f
+            awaitingSwipeIdle = true
             swipeCooldownMark = now
             pointerEvent.changes.forEach { it.consume() }
             onHorizontalSwipe(direction)
@@ -619,11 +635,13 @@ private class MouseNavigationGestureNode(
     override fun onCancelPointerInput() {
         if (trackingSecondary) reset(cancel = true)
         swipeAccumX = 0f
+        awaitingSwipeIdle = false
     }
 
     override fun onDetach() {
         if (trackingSecondary) reset(cancel = true)
         swipeAccumX = 0f
+        awaitingSwipeIdle = false
     }
 
     private fun reset(cancel: Boolean) {
@@ -634,7 +652,8 @@ private class MouseNavigationGestureNode(
     }
 
     private companion object {
-        const val SWIPE_SESSION_GAP_MS = 220L
-        const val SWIPE_COOLDOWN_MS = 480L
+        const val SWIPE_SESSION_GAP_MS = 200L
+        const val SWIPE_IDLE_RESET_MS = 280L
+        const val SWIPE_COOLDOWN_MS = 450L
     }
 }
