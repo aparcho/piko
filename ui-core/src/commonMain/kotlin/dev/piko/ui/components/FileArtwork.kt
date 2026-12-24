@@ -454,28 +454,28 @@ private fun StackedSheets(
 ) {
     val colors = MaterialTheme.colorScheme
     val dark = LocalAppearance.current.isDark()
-    // 借鉴 macOS Sequoia 丝绸天蓝文件夹质感，告别灰闷色块
+    // 温润低饱和柔雾蓝文件夹质感（macOS 风格丝绸磨砂，清爽耐看不扎眼）
     val backPlate = if (dark) {
-        Color(0xFF1F3654).copy(alpha = 0.92f)
+        Color(0xFF2A3D56)
     } else {
-        Color(0xFF3B82F6).copy(alpha = 0.88f)
+        Color(0xFF7FA3CA)
     }
     val frontTopColor = if (dark) {
-        Color(0xFF325480)
+        Color(0xFF3E5675)
     } else {
-        Color(0xFF7CC0FF)
+        Color(0xFFBDD5EC)
     }
     val frontBottomColor = if (dark) {
-        Color(0xFF1E3452)
+        Color(0xFF2B3E57)
     } else {
-        Color(0xFF4292F8)
+        Color(0xFF96B7DC)
     }
-    val cardBorder = Color.Black.copy(alpha = if (dark) 0.30f else 0.10f)
+    val cardBorder = Color.Black.copy(alpha = if (dark) 0.28f else 0.08f)
     // ColorSpec2025 深色模式下 surfaceContainerLowest 为纯黑 #000000，深色内页纸改用 surfaceContainerHigh 保持层次
     val sheetColor = if (dark) colors.surfaceContainerHigh else Color(0xFFFCFDFF)
-    val topHighlight = Color.White.copy(alpha = if (dark) 0.24f else 0.65f)
-    val topSeam = Color.Black.copy(alpha = if (dark) 0.32f else 0.10f)
-    val bottomRimColor = if (dark) Color(0xFF122136) else Color(0xFF2563EB).copy(alpha = 0.45f)
+    val topHighlight = Color.White.copy(alpha = if (dark) 0.20f else 0.65f)
+    val topSeam = Color.Black.copy(alpha = if (dark) 0.28f else 0.08f)
+    val bottomRimColor = if (dark) Color(0xFF1B293B) else Color(0xFF6B8FB8).copy(alpha = 0.50f)
     val hasCover = cover != null
     val yLeftFraction = if (hasCover) FRONT_OPEN_LEFT_TOP else FRONT_CLOSED_LEFT_TOP
     val yRightFraction = if (hasCover) FRONT_OPEN_RIGHT_TOP else FRONT_CLOSED_RIGHT_TOP
