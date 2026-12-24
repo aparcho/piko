@@ -627,6 +627,8 @@ private class MouseNavigationGestureNode(
     private var lastSwipeMark: TimeSource.Monotonic.ValueTimeMark? = null
     private var swipeCooldownMark: TimeSource.Monotonic.ValueTimeMark? = null
     private var awaitingSwipeIdle = false
+    private var lastTriggeredSign = 0
+    private var minInertiaAbsDelta = Float.MAX_VALUE
 
     override fun onPointerEvent(
         pointerEvent: PointerEvent,
@@ -717,19 +719,32 @@ private class MouseNavigationGestureNode(
         val gapMs = last?.elapsedNow()?.inWholeMilliseconds ?: Long.MAX_VALUE
         lastSwipeMark = now
 
-        // 触发一次后持续吞掉同一段惯性滚尾，直到连续 SWIPE_IDLE_RESET_MS 无横向事件才允许下一次触发
+        val cooldownMs = swipeCooldownMark?.elapsedNow()?.inWholeMilliseconds ?: Long.MAX_VALUE
+        val currentAbsX = abs(delta.x)
+        val currentSign = if (delta.x < 0f) -1 else 1
+
+        // 触发一次后过滤同一划的单调衰减惯性滚尾；
+        // 但一旦满足以下任一条件即立刻识别为「全新第二下手势」，绝不吞掉连续第二划：
+        // 1) 静默间隔 >= 160ms；
+        // 2) 方向反转且已过 200ms；
+        // 3) 已过 300ms 冷却且速度相对惯性谷底明显重新抬升（手指再次发力）。
         if (awaitingSwipeIdle) {
-            if (gapMs >= SWIPE_IDLE_RESET_MS) {
+            val isDirectionReversed = lastTriggeredSign != 0 && currentSign != lastTriggeredSign && cooldownMs >= 200L
+            val isReaccelerated = cooldownMs >= SWIPE_COOLDOWN_MS &&
+                minInertiaAbsDelta < Float.MAX_VALUE &&
+                currentAbsX >= maxOf(minInertiaAbsDelta * 2.0f, 0.35f)
+            if (gapMs >= SWIPE_IDLE_RESET_MS || isDirectionReversed || isReaccelerated) {
                 awaitingSwipeIdle = false
+                minInertiaAbsDelta = Float.MAX_VALUE
                 swipeAccumX = 0f
             } else {
+                if (currentAbsX < minInertiaAbsDelta) minInertiaAbsDelta = currentAbsX
                 swipeAccumX = 0f
                 pointerEvent.changes.forEach { it.consume() }
                 return
             }
         }
-        val cooldown = swipeCooldownMark
-        if (cooldown != null && cooldown.elapsedNow().inWholeMilliseconds < SWIPE_COOLDOWN_MS) {
+        if (cooldownMs < SWIPE_COOLDOWN_MS) {
             swipeAccumX = 0f
             pointerEvent.changes.forEach { it.consume() }
             return
@@ -750,6 +765,8 @@ private class MouseNavigationGestureNode(
         if (direction != null) {
             swipeAccumX = 0f
             awaitingSwipeIdle = true
+            lastTriggeredSign = currentSign
+            minInertiaAbsDelta = currentAbsX
             swipeCooldownMark = now
             onHorizontalSwipe(direction)
         } else {
@@ -762,6 +779,7 @@ private class MouseNavigationGestureNode(
         if (trackingSecondary) reset(cancel = true)
         swipeAccumX = 0f
         awaitingSwipeIdle = false
+        minInertiaAbsDelta = Float.MAX_VALUE
         onHorizontalSwipeProgress(0f)
     }
 
@@ -769,6 +787,7 @@ private class MouseNavigationGestureNode(
         if (trackingSecondary) reset(cancel = true)
         swipeAccumX = 0f
         awaitingSwipeIdle = false
+        minInertiaAbsDelta = Float.MAX_VALUE
     }
 
     private fun reset(cancel: Boolean) {
@@ -780,7 +799,7 @@ private class MouseNavigationGestureNode(
 
     private companion object {
         const val SWIPE_SESSION_GAP_MS = 320L
-        const val SWIPE_IDLE_RESET_MS = 260L
-        const val SWIPE_COOLDOWN_MS = 380L
+        const val SWIPE_IDLE_RESET_MS = 160L
+        const val SWIPE_COOLDOWN_MS = 300L
     }
 }

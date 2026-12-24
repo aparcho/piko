@@ -148,9 +148,19 @@ internal fun DriveScreenContent(
                 snapshot.galleryActive ||
                     (snapshot.canLeaveOrigin && events.onLibraryLeft != null) ||
                     state.history.value.canGoBack ||
+                    folderStack.size > navigation.rootDepth ||
                     (!snapshot.isWorkspaceBrowser && events.onLibraryLeft != null)
             },
-            onBack = ::backInBrowser,
+            onBack = {
+                if (backInBrowser()) {
+                    true
+                } else if (folderStack.size > navigation.rootDepth) {
+                    state.navigateUp()
+                    true
+                } else {
+                    false
+                }
+            },
             canForward = { state.history.value.canGoForward },
             onForward = { state.goForward() },
             canUp = { folderStack.size > navigation.rootDepth },
